@@ -1,0 +1,478 @@
+================================================================================
+   MULTI-AGENT AI SYSTEM — LANGGRAPH + OLLAMA (100% FREE, LOCAL)
+================================================================================
+
+Architecture:  User → LangGraph State Machine → Ollama (Llama 3) → FAISS RAG → Response
+Cost:          $0.00 (all models run locally)
+API Keys:      NONE required
+Location:      /home/master/Documents/My_Courses/GenAI_Projects/Multi-Agent_AI_System
+
+================================================================================
+                     STEP 1: INSTALL OLLAMA
+================================================================================
+
+# ── Linux ──
+curl -fsSL https://ollama.com/install.sh | sh
+
+# ── macOS ──
+# Download from https://ollama.com/download/mac
+# Or with Homebrew:
+brew install ollama
+
+# ── Windows ──
+# Download installer from https://ollama.com/download/windows
+
+# Verify installation:
+ollama --version
+
+
+================================================================================
+                     STEP 2: START OLLAMA SERVER
+================================================================================
+
+# Ollama runs as a background service, but you can also start it manually:
+
+ollama serve
+
+# The server runs at http://localhost:11434
+# Leave this terminal open, or run it in background:
+#   nohup ollama serve > /tmp/ollama.log 2>&1 &
+
+
+================================================================================
+                     STEP 3: PULL LLAMA 3 MODEL
+================================================================================
+
+# Pull Llama 3 (8B parameter model, ~4.7 GB download):
+ollama pull llama3
+
+# Verify the model is available:
+ollama list
+
+# Expected output:
+# NAME          ID              SIZE    MODIFIED
+# llama3:latest 71a106a91016    4.7 GB  ...
+
+
+================================================================================
+                     STEP 4: PULL EMBEDDING MODEL (FOR RAG)
+================================================================================
+
+# Pull the embedding model for vector search:
+ollama pull nomic-embed-text
+
+# Verify:
+ollama list
+
+# You should now see both models:
+# llama3:latest         ...
+# nomic-embed-text:latest ...
+
+
+================================================================================
+                     STEP 5: TEST OLLAMA LOCALLY
+================================================================================
+
+# Quick test — make sure Llama 3 works:
+ollama run llama3 "What is a REST API in one sentence?"
+
+# Quick test — make sure embeddings work:
+curl http://localhost:11434/api/embeddings \
+  -d '{"model": "nomic-embed-text", "prompt": "hello world"}'
+
+# You should see an array of 768 floats.
+
+
+================================================================================
+                     STEP 6: NAVIGATE TO PROJECT
+================================================================================
+
+cd /home/master/Documents/My_Courses/GenAI_Projects/Multi-Agent_AI_System
+
+
+================================================================================
+                     STEP 7: CREATE VIRTUAL ENVIRONMENT
+================================================================================
+
+python3 -m venv venv
+source venv/bin/activate
+
+
+================================================================================
+                     STEP 8: INSTALL PYTHON DEPENDENCIES
+================================================================================
+
+pip install --upgrade pip setuptools wheel
+pip install -r requirements.txt
+
+# This installs:
+#   langgraph>=0.2          — State machine for multi-agent orchestration
+#   langchain-core>=0.3     — Core abstractions for LangGraph
+#   faiss-cpu>=1.8          — Vector similarity search
+#   fastapi>=0.111          — REST API framework
+#   uvicorn[standard]>=0.30 — ASGI server
+#   httpx>=0.27             — Async HTTP client (for Ollama API calls)
+#   pypdf>=4.0              — PDF document loading
+#   python-docx>=1.0        — DOCX document loading
+#   + other utilities
+
+
+================================================================================
+                     STEP 9: CONFIGURE ENVIRONMENT (OPTIONAL)
+================================================================================
+
+# The system works with ZERO configuration — Ollama defaults are used:
+#   OLLAMA_BASE_URL=http://localhost:11434
+#   OLLAMA_MODEL=llama3
+#   OLLAMA_EMBEDDING_MODEL=nomic-embed-text
+
+# To customize, create a .env file:
+cat >> .env << 'EOF'
+
+# ── Ollama (Local LLM) ────────────────────────────────────────────────
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=llama3
+OLLAMA_EMBEDDING_MODEL=nomic-embed-text
+OLLAMA_TEMPERATURE=0.7
+OLLAMA_NUM_CTX=4096
+
+# ── LangGraph ─────────────────────────────────────────────────────────
+LANGGRAPH_MAX_ITERATIONS=10
+LANGGRAPH_RECURSION_LIMIT=25
+EOF
+
+
+================================================================================
+                     STEP 10: START THE LANGGRAPH API SERVER
+================================================================================
+
+# In a NEW terminal (with venv activated):
+cd /home/master/Documents/My_Courses/GenAI_Projects/Multi-Agent_AI_System
+source venv/bin/activate
+
+# Start the LangGraph API:
+uvicorn api.langgraph_api:app --reload --host 0.0.0.0 --port 8001
+
+# Expected output:
+#   INFO:     Uvicorn running on http://0.0.0.0:8001
+#   INFO:     Ollama connected. Available models: ['llama3:latest', 'nomic-embed-text:latest']
+#   INFO:     LangGraph compiled successfully
+#   INFO:     LangGraph system initialised (local Ollama)
+
+
+# NOTE: Port 8001 is used to avoid conflicts with the existing API on port 8000
+
+
+================================================================================
+                     STEP 11: VERIFY THE SYSTEM
+================================================================================
+
+# Health check:
+curl http://localhost:8001/langgraph/health
+
+# Expected response:
+# {
+#   "status": "ok",
+#   "ollama": true,
+#   "models": ["llama3:latest", "nomic-embed-text:latest"],
+#   "vector_store_docs": 0
+# }
+
+
+================================================================================
+                     STEP 12: TEST THE LANGGRAPH PIPELINE
+================================================================================
+
+# ── Test 1: Full multi-agent pipeline ──
+
+curl -X POST http://localhost:8001/langgraph/run \
+  -H "Content-Type: application/json" \
+  -d '{"query": "What are the benefits of microservices architecture?"}'
+
+# This triggers the full LangGraph flow:
+#   planner → research → reasoning → writer → reflection → critic → response
+
+
+# ── Test 2: SSE streaming (see each agent complete in real-time) ──
+
+curl -X POST http://localhost:8001/langgraph/stream \
+  -H "Content-Type: application/json" \
+  -d '{"query": "Explain how transformers work in AI"}'
+
+# You'll see events like:
+#   data: {"node": "planner", "status": "done", "plan": [...]}
+#   data: {"node": "research", "status": "done", "research_brief": "..."}
+#   data: {"node": "reasoning", "status": "done", "analysis": "..."}
+#   data: {"node": "writer", "status": "done", "draft_length": 1234}
+#   data: {"node": "reflection", "status": "done", "verdict": "APPROVE", ...}
+#   data: {"node": "critic", "status": "done", "verdict": "PASS"}
+#   data: [DONE]
+
+
+# ── Test 3: Simple question ──
+
+curl -X POST http://localhost:8001/langgraph/run \
+  -H "Content-Type: application/json" \
+  -d '{"query": "What is Python programming language?"}'
+
+
+# ── Test 4: Complex analysis ──
+
+curl -X POST http://localhost:8001/langgraph/run \
+  -H "Content-Type: application/json" \
+  -d '{"query": "Compare SQL vs NoSQL databases for a startup"}'
+
+
+================================================================================
+                     STEP 13: INGEST DOCUMENTS (RAG)
+================================================================================
+
+# ── Ingest text directly ──
+
+curl -X POST http://localhost:8001/langgraph/ingest \
+  -H "Content-Type: application/json" \
+  -d '{
+    "text": "Microservices architecture decomposes an application into small, independently deployable services. Each service runs in its own process and communicates via lightweight protocols like HTTP/REST or messaging queues. Benefits include independent scaling, technology diversity, and fault isolation.",
+    "metadata": {"source": "architecture_guide", "topic": "microservices"}
+  }'
+
+
+# ── Ingest a file (via Python script) ──
+
+# Create a helper script:
+cat > ingest_file.py << 'PYEOF'
+import httpx, json, sys
+
+url = "http://localhost:8001/langgraph/ingest"
+file_path = sys.argv[1]
+
+# Read file
+with open(file_path) as f:
+    text = f.read()
+
+resp = httpx.post(url, json={
+    "text": text,
+    "metadata": {"source": file_path}
+})
+print(resp.json())
+PYEOF
+
+python3 ingest_file.py /path/to/your/document.txt
+
+
+# ── Search ingested documents ──
+
+curl -X POST http://localhost:8001/langgraph/search \
+  -H "Content-Type: application/json" \
+  -d '{"query": "What is microservices?", "k": 3}'
+
+
+================================================================================
+                     STEP 14: USE THE CHAT UI (OPTIONAL)
+================================================================================
+
+# The existing frontend works with the LangGraph API.
+# Modify the proxy in frontend/next.config.js to point to port 8001:
+
+# frontend/next.config.js:
+#   async rewrites() {
+#     return [
+#       { source: "/api/langgraph/:path*", destination: "http://localhost:8001/langgraph/:path*" },
+#     ];
+#   }
+
+# Then start the frontend:
+cd frontend
+npm install
+npm run dev
+# Open http://localhost:3000
+
+
+================================================================================
+                     STEP 15: SWITCH TO OTHER OLLAMA MODELS
+================================================================================
+
+# ── Llama 3.1 (larger, better quality) ──
+ollama pull llama3.1
+# Update .env: OLLAMA_MODEL=llama3.1
+
+# ── Mistral (fast, good for code) ──
+ollama pull mistral
+# Update .env: OLLAMA_MODEL=mistral
+
+# ── Phi-3 (small, fast, good for simple tasks) ──
+ollama pull phi3
+# Update .env: OLLAMA_MODEL=phi3
+
+# ── Gemma 2 (Google's model) ──
+ollama pull gemma2
+# Update .env: OLLAMA_MODEL=gemma2
+
+# ── Code Llama (for coding tasks) ──
+ollama pull codellama
+# Update .env: OLLAMA_MODEL=codellama
+
+# After changing model, restart the uvicorn server.
+
+
+================================================================================
+                     STEP 16: VIEW API DOCUMENTATION
+================================================================================
+
+# Swagger UI:
+#   http://localhost:8001/docs
+
+# ReDoc:
+#   http://localhost:8001/redoc
+
+
+================================================================================
+                     STEP 17: STOP EVERYTHING
+================================================================================
+
+# Stop API server:
+#   Press CTRL+C in the uvicorn terminal
+
+# Stop Ollama:
+#   Press CTRL+C in the ollama serve terminal
+#   Or: kill $(pgrep ollama)
+
+# Deactivate virtual environment:
+deactivate
+
+
+================================================================================
+                     LANGGRAPH STATE MACHINE DIAGRAM
+================================================================================
+
+    START
+      │
+      ▼
+  ┌─────────┐
+  │ Planner  │  Decomposes query → JSON task plan
+  └────┬─────┘
+       │
+       ▼
+  ┌─────────┐
+  │ Research │  RAG retrieval + LLM synthesis
+  └────┬─────┘
+       │
+       ▼
+  ┌──────────┐
+  │ Reasoning │  Chain-of-thought analysis
+  └────┬─────┘
+       │
+       ▼
+  ┌────────┐
+  │ Writer │  Generates draft output
+  └───┬────┘
+      │
+      ▼
+  ┌────────────┐
+  │ Reflection │  Scores on 5 dimensions
+  └──┬─────┬───┘
+     │     │
+     │     └── APPROVE ──→ ┌────────┐
+     │                     │ Critic │
+     │                     └──┬──┬──┘
+     │                        │  │
+     │                   PASS │  │ FAIL
+     │                        │  │
+     ▼                        │  ▼
+  REVISE (loop)               │ Writer Fix
+     │                        │    │
+     └──→ Writer ─────────────┘    ▼
+                                   END
+                              (with improved answer)
+
+
+================================================================================
+                     TROUBLESHOOTING
+================================================================================
+
+# ── Problem: "Ollama is not running" ──
+# Solution: Start Ollama
+ollama serve
+# Or check if it's already running:
+curl http://localhost:11434/api/tags
+
+# ── Problem: "model not found" ──
+# Solution: Pull the model
+ollama pull llama3
+ollama list  # verify it's there
+
+# ── Problem: Out of memory (OOM) ──
+# Solution: Use a smaller model
+ollama pull phi3
+# Update .env: OLLAMA_MODEL=phi3
+
+# ── Problem: Slow responses ──
+# Solution:
+#   1. Use a smaller model (phi3, gemma2:2b)
+#   2. Reduce context window: OLLAMA_NUM_CTX=2048
+#   3. Disable reflection: not supported in LangGraph mode
+
+# ── Problem: Port 8001 already in use ──
+# Solution: Use a different port
+uvicorn api.langgraph_api:app --reload --port 8002
+
+# ── Problem: ModuleNotFoundError for langgraph ──
+# Solution:
+source venv/bin/activate
+pip install langgraph langchain-core
+
+# ── Problem: FAISS import error ──
+# Solution:
+pip install faiss-cpu  # NOT faiss (that's the GPU version)
+
+# ── Problem: "connection refused" to Ollama ──
+# Solution: Check OLLAMA_BASE_URL in .env matches where Ollama is running
+curl http://localhost:11434/api/tags
+
+
+================================================================================
+                     SYSTEM COMPARISON
+================================================================================
+
+┌─────────────────────┬──────────────────┬─────────────────────────────────┐
+│ Feature             │ Cloud API Mode   │ LangGraph + Ollama Mode         │
+├─────────────────────┼──────────────────┼─────────────────────────────────┤
+│ LLM                 │ OpenAI/Anthropic │ Ollama (Llama 3) — LOCAL        │
+│ Embeddings          │ OpenAI API       │ Ollama (nomic-embed-text)       │
+│ Cost per query      │ $0.001-0.03      │ $0.00 (free)                    │
+│ API keys required   │ Yes              │ No                              │
+│ Internet required   │ Yes              │ No (after model download)       │
+│ Privacy             │ Data sent to API │ 100% local                      │
+│ Orchestration       │ Custom code      │ LangGraph state machine         │
+│ Quality             │ Higher (GPT-4)   │ Good (Llama 3 8B)               │
+│ Speed               │ 2-10s            │ 5-30s (depends on hardware)     │
+│ Hardware needed     │ None             │ 8GB+ RAM recommended            │
+│ Port                │ 8000             │ 8001                            │
+└─────────────────────┴──────────────────┴─────────────────────────────────┘
+
+
+================================================================================
+                     QUICK REFERENCE
+================================================================================
+
+# Start everything (3 terminals):
+#   Terminal 1: ollama serve
+#   Terminal 2: source venv/bin/activate && uvicorn api.langgraph_api:app --reload --port 8001
+#   Terminal 3: (optional) cd frontend && npm run dev
+
+# Test:
+curl http://localhost:8001/langgraph/health
+curl -X POST http://localhost:8001/langgraph/run \
+  -H "Content-Type: application/json" \
+  -d '{"query": "Explain RAG architecture"}'
+
+# Stop:
+#   Terminal 2: CTRL+C
+#   Terminal 1: CTRL+C
+
+# Switch model:
+ollama pull mistral
+# Edit .env: OLLAMA_MODEL=mistral
+# Restart uvicorn
+
+================================================================================

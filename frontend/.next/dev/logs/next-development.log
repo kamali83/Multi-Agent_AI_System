@@ -1,0 +1,16 @@
+{"timestamp":"00:00:01.071","source":"Server","level":"LOG","message":""}
+{"timestamp":"00:00:52.036","source":"Browser","level":"INFO","message":"%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"}
+{"timestamp":"00:02:21.610","source":"Browser","level":"INFO","message":"%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"}
+{"timestamp":"00:02:56.994","source":"Server","level":"ERROR","message":"Failed to proxy http://localhost:8001/langgraph/run Error: socket hang up"}
+{"timestamp":"00:02:56.997","source":"Server","level":"ERROR","message":"Error: socket hang up"}
+{"timestamp":"00:03:00.063","source":"Browser","level":"INFO","message":"%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"}
+{"timestamp":"00:03:34.060","source":"Server","level":"ERROR","message":"Failed to proxy http://localhost:8001/langgraph/run Error: socket hang up"}
+{"timestamp":"00:03:34.062","source":"Server","level":"ERROR","message":"Error: socket hang up"}
+{"timestamp":"00:06:19.068","source":"Browser","level":"INFO","message":"%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"}
+{"timestamp":"00:08:07.189","source":"Server","level":"ERROR","message":"Failed to proxy http://localhost:8001/langgraph/run Error: socket hang up"}
+{"timestamp":"00:08:07.190","source":"Server","level":"ERROR","message":"Error: socket hang up"}
+{"timestamp":"00:09:13.186","source":"Server","level":"ERROR","message":"Failed to proxy http://localhost:8001/langgraph/run Error: socket hang up"}
+{"timestamp":"00:09:13.187","source":"Server","level":"ERROR","message":"Error: socket hang up"}
+{"timestamp":"00:09:16.176","source":"Server","level":"LOG","message":"✓ Compiled in 1170ms"}
+{"timestamp":"00:10:08.064","source":"Browser","level":"INFO","message":"%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"}
+{"timestamp":"00:10:40.668","source":"Browser","level":"INFO","message":"%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"}

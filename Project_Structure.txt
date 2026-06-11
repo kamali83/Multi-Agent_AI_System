@@ -1,0 +1,449 @@
+================================================================================
+           MULTI-AGENT AI SYSTEM — COMPLETE PROJECT STRUCTURE
+                         (UPDATED: 2026-04-01)
+================================================================================
+
+Project Root: Multi-Agent_AI_System/
+Total Files: 53 (37 Python, 9 Frontend, 7 Config/Docs)
+Architecture: Self-Improving Multi-Agent with Reflection Loop
+LLM Modes:    Cloud API (OpenAI/Anthropic/Azure) + Local (Ollama/Llama 3)
+Orchestration: Custom Coordinator + LangGraph State Machine
+
+================================================================================
+                          DIRECTORY TREE
+================================================================================
+
+Multi-Agent_AI_System/
+│
+├── agents/                              # Agent implementations
+│   ├── __init__.py                      #   Exports all agent classes
+│   ├── base.py                          #   Abstract base agent (LLM calls, ReAct loop, tracing)
+│   ├── planner_agent.py                 #   Goal → structured JSON sub-tasks
+│   ├── research_agent.py                #   Information retrieval (RAG + web search)
+│   ├── reasoning_agent.py               #   Chain-of-thought analytical reasoning
+│   ├── tool_agent.py                    #   Structured tool execution agent
+│   ├── writer_agent.py                  #   Final output generation + revision mode
+│   ├── reflection_agent.py              #   Quality scoring & iterative improvement
+│   └── critic_agent.py                  #   Adversarial meta-review (hallucination check)
+│
+├── tools/                               # Agent tool implementations
+│   ├── __init__.py                      #   Tool registry (BaseTool ABC)
+│   ├── search_tool.py                   #   Tavily web search integration
+│   ├── calculator_tool.py               #   AST-safe mathematical expression evaluator
+│   ├── code_executor_tool.py            #   Sandboxed Python code execution
+│   └── file_tool.py                     #   Sandboxed file read/write/list
+│
+├── memory/                              # Multi-layer memory system
+│   ├── __init__.py                      #   Module exports
+│   ├── redis_memory.py                  #   Session history (Redis async, TTL-based)
+│   ├── memory_manager.py                #   Unified 3-layer: short-term + session + long-term
+│   └── entity_memory.py                 #   Entity extraction & tracking (Redis hashes)
+│
+├── vectorstore/                         # RAG pipeline (Cloud + Local)
+│   ├── __init__.py                      #   Exports FAISSVectorStore + RAGPipeline
+│   ├── faiss_store.py                   #   FAISS vector store (OpenAI embeddings, persist/load)
+│   ├── rag_pipeline.py                  #   Cloud RAG: chunking, BM25, hybrid search, re-ranking
+│   └── local_rag.py                     #   Local RAG: Ollama embeddings (nomic-embed-text) [NEW]
+│
+├── orchestrator/                        # Pipeline orchestration
+│   ├── __init__.py                      #   Module exports
+│   ├── agent_coordinator.py             #   Cloud orchestrator with reflection loop & critic gate
+│   └── langgraph_coordinator.py         #   LangGraph state machine (Ollama/Llama 3) [NEW]
+│
+├── api/                                 # FastAPI backend (2 API servers)
+│   ├── __init__.py                      #   Module exports
+│   ├── main.py                          #   Cloud API port 8000 (OpenAI/Anthropic/Azure)
+│   ├── langgraph_api.py                 #   Local API port 8001 (Ollama + LangGraph) [NEW]
+│   ├── auth.py                          #   API key authentication middleware
+│   └── middleware.py                    #   Rate limiting + request logging
+│
+├── evaluation/                          # Quality evaluation
+│   ├── __init__.py                      #   Module exports
+│   └── scoring.py                       #   Multi-dimensional quality scoring engine
+│
+├── observability/                       # Tracing & monitoring
+│   ├── __init__.py                      #   Module exports
+│   └── langsmith_tracer.py              #   LangSmith tracing (spans, LLM calls, feedback)
+│
+├── config/                              # Configuration
+│   ├── __init__.py                      #   Module exports
+│   ├── settings.py                      #   Cloud config: pydantic-settings (30+ fields, .env loader)
+│   └── ollama_config.py                 #   Local config: Ollama client + settings [NEW]
+│
+├── frontend/                            # Next.js chat interface
+│   ├── app/
+│   │   ├── layout.tsx                   #   Root layout (dark theme)
+│   │   ├── globals.css                  #   Tailwind + custom styles
+│   │   ├── page.tsx                     #   Chat UI with SSE streaming
+│   │   └── api/
+│   │       └── health/
+│   │           └── route.ts             #   Health check proxy
+│   ├── package.json                     #   Next.js 14 + React 18 + Tailwind
+│   ├── next.config.js                   #   API proxy to backend
+│   ├── postcss.config.js                #   PostCSS config
+│   ├── tailwind.config.js               #   Tailwind dark theme config
+│   └── tsconfig.json                    #   TypeScript config
+│
+├── .env.example                         # Environment template (35+ variables)
+├── .gitignore                           # Git ignore rules
+├── requirements.txt                     # Python dependencies (17 packages)
+├── README.md                            # Project documentation
+├── Project_Structure.txt                # This file
+├── How_To_Run.txt                       # Cloud API run guide (port 8000)
+└── How_To_Run_LangGraph_Ollama.txt      # Local Ollama run guide (port 8001)
+
+
+================================================================================
+                    TWO OPERATING MODES
+================================================================================
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                                                                             │
+│  MODE 1: Cloud API (OpenAI / Anthropic / Azure)                            │
+│  ─────────────────────────────────────────────                             │
+│  Port:     8000                                                             │
+│  API:      api/main.py → AgentCoordinator                                  │
+│  LLM:      OpenAI GPT-4o-mini / Anthropic Claude / Azure                   │
+│  Embed:    OpenAI text-embedding-3-small                                    │
+│  Cost:     Pay per token                                                    │
+│  Quality:  Higher (GPT-4 class)                                             │
+│  Guide:    How_To_Run.txt                                                   │
+│                                                                             │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                             │
+│  MODE 2: Local Ollama (Llama 3 + LangGraph)                                │
+│  ────────────────────────────────────────                                   │
+│  Port:     8001                                                             │
+│  API:      api/langgraph_api.py → LangGraph State Machine                  │
+│  LLM:      Ollama llama3 (local)                                            │
+│  Embed:    Ollama nomic-embed-text (local)                                  │
+│  Cost:     $0.00 (100% free)                                                │
+│  Quality:  Good (Llama 3 8B)                                                │
+│  Guide:    How_To_Run_LangGraph_Ollama.txt                                  │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+
+================================================================================
+              MODE 1: SELF-IMPROVING ARCHITECTURE (CLOUD API)
+================================================================================
+
+User Query
+     │
+     ▼
+Planner Agent ─────────── decomposes goal → sub-tasks (JSON)
+     │
+     ▼
+Research Agent (RAG) ──── web search (Tavily) + vector retrieval (FAISS)
+     │
+     ▼
+Reasoning Agent ───────── chain-of-thought analysis
+     │
+     ▼
+Writer Agent ──────────── produces draft output
+     │
+     ▼
+Reflection Agent ──────── scores on 5 dimensions (threshold: 0.75)
+     │
+     │  ┌─── REVISE (score < threshold) ────────────────────┐
+     │  │  improvement_instructions → Writer Agent → loop    │
+     │  │  (up to max_reflection_rounds, default: 3)        │
+     │  └───────────────────────────────────────────────────┘
+     │
+     ▼
+Critic Agent ──────────── adversarial gate (hallucination check)
+     │
+     │  ┌─── FAIL (hallucinations or critical issues) ──────┐
+     │  │  Writer Agent → one final fix pass                │
+     │  └───────────────────────────────────────────────────┘
+     │
+     ▼
+Improved Final Answer
+
+
+================================================================================
+          MODE 2: LANGGRAPH STATE MACHINE (LOCAL OLLAMA)
+================================================================================
+
+    START
+      │
+      ▼
+  ┌─────────┐
+  │ Planner  │  Decomposes query → JSON task plan
+  └────┬─────┘
+       │
+       ▼
+  ┌─────────┐
+  │ Research │  RAG retrieval + LLM synthesis
+  └────┬─────┘
+       │
+       ▼
+  ┌──────────┐
+  │ Reasoning │  Chain-of-thought analysis
+  └────┬─────┘
+       │
+       ▼
+  ┌────────┐
+  │ Writer │  Generates draft output
+  └───┬────┘
+      │
+      ▼
+  ┌────────────┐
+  │ Reflection │  Scores on 5 dimensions
+  └──┬─────┬───┘
+     │     │
+     │     └── APPROVE ──→ ┌────────┐
+     │                     │ Critic │
+     │                     └──┬──┬──┘
+     │                        │  │
+     │                   PASS │  │ FAIL
+     │                        │  │
+     ▼                        │  ▼
+  REVISE (loop)               │ Writer Fix
+     │                        │    │
+     └──→ Writer ─────────────┘    ▼
+                                   END
+                              (with improved answer)
+
+
+================================================================================
+                        AGENT DETAILS (8 AGENTS)
+================================================================================
+
+┌──────────────────┬──────────────────────────────────────────────────────────┐
+│ Agent            │ Role                                                   │
+├──────────────────┼──────────────────────────────────────────────────────────┤
+│ PlannerAgent     │ Decomposes user goal into ordered sub-tasks with       │
+│                  │ agent assignments and dependency declarations           │
+├──────────────────┼──────────────────────────────────────────────────────────┤
+│ ResearchAgent    │ Gathers information via Tavily web search and          │
+│                  │ FAISS vector store (RAG pipeline)                      │
+├──────────────────┼──────────────────────────────────────────────────────────┤
+│ ReasoningAgent   │ Performs chain-of-thought analysis, comparisons,       │
+│                  │ causal reasoning, and logical validation               │
+├──────────────────┼──────────────────────────────────────────────────────────┤
+│ ToolAgent        │ Executes structured tool calls (code, files, search)   │
+│                  │ using ReAct loop (Reason + Act)                        │
+├──────────────────┼──────────────────────────────────────────────────────────┤
+│ WriterAgent      │ Generates polished final output from aggregated        │
+│                  │ context; supports revision mode with feedback          │
+├──────────────────┼──────────────────────────────────────────────────────────┤
+│ ReflectionAgent  │ Scores output on 5 dimensions (completeness,          │
+│                  │ accuracy, clarity, coherence, depth); decides          │
+│                  │ APPROVE or REVISE with actionable instructions         │
+├──────────────────┼──────────────────────────────────────────────────────────┤
+│ CriticAgent      │ Adversarial meta-review: hallucination detection,      │
+│                  │ relevance check, logic validation; PASS/FAIL gate     │
+├──────────────────┼──────────────────────────────────────────────────────────┤
+│ BaseAgent        │ Abstract base: provider-agnostic LLM calls            │
+│ (base class)     │ (OpenAI/Anthropic/Azure), ReAct loop, LangSmith       │
+│                  │ tracing, response extraction                           │
+└──────────────────┴──────────────────────────────────────────────────────────┘
+
+
+================================================================================
+                        TOOLS (4 TOOLS)
+================================================================================
+
+┌──────────────────────┬──────────────────────────────────────────────────────┐
+│ Tool                 │ Description                                          │
+├──────────────────────┼──────────────────────────────────────────────────────┤
+│ web_search           │ Tavily API integration for real-time web search      │
+│                      │ Returns formatted results with titles, URLs, snippets│
+├──────────────────────┼──────────────────────────────────────────────────────┤
+│ calculator           │ AST-safe mathematical expression evaluation          │
+│                      │ Supports: +, -, *, /, **, %, sqrt, log, sin, cos   │
+├──────────────────────┼──────────────────────────────────────────────────────┤
+│ code_executor        │ Sandboxed Python code execution via subprocess       │
+│                      │ Blocks dangerous imports, enforces timeout (30s)     │
+├──────────────────────┼──────────────────────────────────────────────────────┤
+│ file_manager         │ Sandboxed file operations (read/write/list)          │
+│                      │ Path-traversal protection, 10MB read limit           │
+└──────────────────────┴──────────────────────────────────────────────────────┘
+
+
+================================================================================
+                        MEMORY SYSTEM (3 LAYERS)
+================================================================================
+
+┌──────────────────┬─────────────┬───────────────────────────────────────────┐
+│ Layer            │ Storage     │ Purpose                                   │
+├──────────────────┼─────────────┼───────────────────────────────────────────┤
+│ Short-term       │ In-memory   │ Last 20 messages per session (fast)       │
+│ (working memory) │ dict        │ Auto-consolidates when full               │
+├──────────────────┼─────────────┼───────────────────────────────────────────┤
+│ Session memory   │ Redis       │ Full conversation history with TTL        │
+│                  │ (async)     │ Per-session key namespace                 │
+├──────────────────┼─────────────┼───────────────────────────────────────────┤
+│ Long-term        │ FAISS       │ Important facts stored as vectors         │
+│ (semantic)       │ vector DB   │ Semantic recall via similarity search     │
+├──────────────────┼─────────────┼───────────────────────────────────────────┤
+│ Entity memory    │ Redis       │ Tracks people, places, URLs, prices,      │
+│                  │ hashes      │ dates mentioned in conversations          │
+└──────────────────┴─────────────┴───────────────────────────────────────────┘
+
+Note: Local Ollama mode uses LocalFAISSStore with nomic-embed-text embeddings
+      and does not require Redis — memory is in-memory only.
+
+
+================================================================================
+                        QUALITY SCORING DIMENSIONS
+================================================================================
+
+┌──────────────┬────────┬────────────────────────────────────────────────────┐
+│ Dimension    │ Weight │ What It Measures                                   │
+├──────────────┼────────┼────────────────────────────────────────────────────┤
+│ Completeness │  25%   │ Does output address all parts of the query?        │
+│ Accuracy     │  25%   │ Are facts plausible and internally consistent?     │
+│ Clarity      │  20%   │ Is writing clear, well-structured, concise?        │
+│ Coherence    │  15%   │ Do sections follow logically?                      │
+│ Depth        │  15%   │ Is analysis substantive or superficial?            │
+├──────────────┼────────┼────────────────────────────────────────────────────┤
+│ Overall      │ 100%   │ Weighted blend of all dimensions                   │
+│              │        │ Threshold: 0.75 (configurable)                     │
+└──────────────┴────────┴────────────────────────────────────────────────────┘
+
+Scoring passes (Cloud mode only):
+  Pass 1: Heuristic (fast, no LLM) — term coverage, sentence analysis, structure
+  Pass 2: LLM review (deep) — structured evaluation with issues + suggestions
+  Blended: 60% LLM + 40% heuristic
+
+
+================================================================================
+                        API ENDPOINTS — CLOUD MODE (PORT 8000)
+================================================================================
+
+┌────────┬─────────────────────────┬────────┬────────────────────────────────┐
+│ Method │ Path                    │ Auth   │ Description                    │
+├────────┼─────────────────────────┼────────┼────────────────────────────────┤
+│ POST   │ /run                    │ API    │ Full multi-agent pipeline      │
+│ POST   │ /chat                   │ API    │ Single-turn chat (writer only) │
+│ POST   │ /stream                 │ API    │ SSE streaming execution        │
+│ POST   │ /documents/ingest       │ API    │ Upload & ingest documents      │
+│ POST   │ /documents/search       │ API    │ RAG document search            │
+│ GET    │ /health                 │ None   │ Liveness + dependency check    │
+│ GET    │ /sessions/{id}/history  │ None   │ Conversation history           │
+│ DELETE │ /sessions/{id}          │ None   │ Clear session memory           │
+└────────┴─────────────────────────┴────────┴────────────────────────────────┘
+
+
+================================================================================
+                     API ENDPOINTS — LOCAL OLLAMA MODE (PORT 8001)
+================================================================================
+
+┌────────┬──────────────────────────┬────────┬──────────────────────────────┐
+│ Method │ Path                     │ Auth   │ Description                  │
+├────────┼──────────────────────────┼────────┼──────────────────────────────┤
+│ POST   │ /langgraph/run           │ None   │ Full LangGraph pipeline      │
+│ POST   │ /langgraph/stream        │ None   │ SSE streaming execution      │
+│ POST   │ /langgraph/ingest        │ None   │ Ingest text into vector store│
+│ POST   │ /langgraph/search        │ None   │ Search vector store (RAG)    │
+│ GET    │ /langgraph/health        │ None   │ Ollama + model health check  │
+└────────┴──────────────────────────┴────────┴──────────────────────────────┘
+
+
+================================================================================
+                        CONFIGURATION (.env)
+================================================================================
+
+# ── Cloud LLM (Mode 1) ───────────────────────────────────────────────────
+LLM_PROVIDER=openai                    # openai | anthropic | azure
+OPENAI_API_KEY=sk-...
+OPENAI_MODEL=gpt-4o-mini
+ANTHROPIC_API_KEY=
+ANTHROPIC_MODEL=claude-sonnet-4-20250514
+
+# ── Embeddings (Cloud) ──────────────────────────────────────────────────
+EMBEDDING_MODEL=text-embedding-3-small
+
+# ── Ollama (Mode 2 — Local) ─────────────────────────────────────────────
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=llama3
+OLLAMA_EMBEDDING_MODEL=nomic-embed-text
+OLLAMA_TEMPERATURE=0.7
+OLLAMA_NUM_CTX=4096
+
+# ── Redis ────────────────────────────────────────────────────────────────
+REDIS_URL=redis://localhost:6379/0
+MEMORY_TTL_SECONDS=3600
+
+# ── FAISS ────────────────────────────────────────────────────────────────
+FAISS_INDEX_PATH=./data/faiss_index
+FAISS_DIMENSION=1536
+
+# ── Search ───────────────────────────────────────────────────────────────
+TAVILY_API_KEY=
+
+# ── API ──────────────────────────────────────────────────────────────────
+API_HOST=0.0.0.0
+API_PORT=8000
+API_KEYS=                              # comma-separated, empty = dev mode
+RATE_LIMIT_RPM=60
+
+# ── RAG ──────────────────────────────────────────────────────────────────
+CHUNK_SIZE=1000
+CHUNK_OVERLAP=200
+
+# ── Reflection Loop ─────────────────────────────────────────────────────
+MAX_REFLECTION_ROUNDS=3
+QUALITY_THRESHOLD=0.75
+ENABLE_CRITIC=true
+
+# ── LangGraph ────────────────────────────────────────────────────────────
+LANGGRAPH_MAX_ITERATIONS=10
+LANGGRAPH_RECURSION_LIMIT=25
+
+# ── LangSmith Observability ─────────────────────────────────────────────
+LANGSMITH_API_KEY=
+LANGSMITH_PROJECT=multi-agent-system
+LANGSMITH_TRACING=false
+
+# ── Logging ──────────────────────────────────────────────────────────────
+LOG_LEVEL=INFO
+
+
+================================================================================
+                        TECHNOLOGY STACK
+================================================================================
+
+┌─────────────────────┬─────────────────────────────────────────────────────┐
+│ Component           │ Technology                                          │
+├─────────────────────┼─────────────────────────────────────────────────────┤
+│ Cloud LLM           │ OpenAI GPT-4o / Anthropic Claude / Azure OpenAI    │
+│ Local LLM           │ Ollama (Llama 3, Mistral, Phi-3, Gemma 2)         │
+│ Cloud Embeddings    │ OpenAI text-embedding-3-small                      │
+│ Local Embeddings    │ Ollama nomic-embed-text (768-dim)                  │
+│ Vector Search       │ FAISS (faiss-cpu)                                   │
+│ Orchestration (v1)  │ Custom Python coordinator                          │
+│ Orchestration (v2)  │ LangGraph state machine                            │
+│ API Framework       │ FastAPI + SSE streaming                            │
+│ Session Memory      │ Redis (async)                                      │
+│ Web Search          │ Tavily API                                         │
+│ Observability       │ LangSmith                                          │
+│ Frontend            │ Next.js 14 + React 18 + Tailwind CSS               │
+│ Configuration       │ pydantic-settings (.env)                           │
+│ Linting             │ ruff                                               │
+│ Server              │ uvicorn (ASGI)                                     │
+└─────────────────────┴─────────────────────────────────────────────────────┘
+
+
+================================================================================
+                        PROJECT STATISTICS
+================================================================================
+
+Total files:          53
+Python files:         37
+TypeScript/CSS:       9
+Config/Docs:          7
+Lines of code:        ~5,500
+Agents:               8 (including base)
+Tools:                4
+Memory layers:        4
+API endpoints:        13 (8 cloud + 5 local)
+Quality dimensions:   5
+Config parameters:    35+
+Operating modes:      2 (Cloud API + Local Ollama)
+Orchestrators:        2 (Custom + LangGraph)
+RAG pipelines:        2 (Cloud OpenAI + Local Ollama)
+
+================================================================================

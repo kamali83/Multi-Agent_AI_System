@@ -1,0 +1,535 @@
+================================================================================
+        MULTI-AGENT AI SYSTEM — TERMINAL SETUP & RUN GUIDE
+                    (UPDATED: 2026-04-01)
+================================================================================
+
+Project: Multi-Agent_AI_System
+Location: /home/master/Documents/My_Courses/GenAI_Projects/Multi-Agent_AI_System
+Modes:    [A] Cloud API (port 8000) — requires API keys
+          [B] Local Ollama (port 8001) — 100% free, no API keys
+
+================================================================================
+           MODE A: CLOUD API (OpenAI / Anthropic / Azure)
+================================================================================
+
+
+────────────────────────────────────────────────────────────────────────────
+                     A-1: NAVIGATE TO PROJECT
+────────────────────────────────────────────────────────────────────────────
+
+cd /home/master/Documents/My_Courses/GenAI_Projects/Multi-Agent_AI_System
+
+
+────────────────────────────────────────────────────────────────────────────
+                     A-2: CREATE VIRTUAL ENVIRONMENT
+────────────────────────────────────────────────────────────────────────────
+
+python3 -m venv venv
+
+# Activate:
+source venv/bin/activate        # Linux / macOS
+# venv\Scripts\activate         # Windows
+
+
+────────────────────────────────────────────────────────────────────────────
+                     A-3: UPGRADE PIP & INSTALL DEPENDENCIES
+────────────────────────────────────────────────────────────────────────────
+
+pip install --upgrade pip setuptools wheel
+pip install -r requirements.txt
+
+
+────────────────────────────────────────────────────────────────────────────
+                     A-4: CONFIGURE ENVIRONMENT
+────────────────────────────────────────────────────────────────────────────
+
+cp .env.example .env
+nano .env                       # or: vim .env / code .env
+
+# ┌──────────────────────────────────────────────────────────────────────┐
+# │  MINIMUM REQUIRED (fill these in .env):                             │
+# │                                                                      │
+# │  OPENAI_API_KEY=sk-your-actual-key-here                             │
+# │  LLM_PROVIDER=openai                                                │
+# │                                                                      │
+# │  Optional:                                                          │
+# │  TAVILY_API_KEY=tvly-your-key-here       (web search)              │
+# │  LANGSMITH_API_KEY=ls__your-key-here     (observability)           │
+# │  API_KEYS=                               (empty = no auth)          │
+# └──────────────────────────────────────────────────────────────────────┘
+
+
+────────────────────────────────────────────────────────────────────────────
+                     A-5: START REDIS
+────────────────────────────────────────────────────────────────────────────
+
+# Docker (recommended):
+docker run -d --name redis-multi-agent -p 6379:6379 redis:7-alpine
+
+# Verify:
+redis-cli ping                  # Expected: PONG
+
+# Alternative (native):
+# sudo systemctl start redis-server      # Linux
+# brew services start redis              # macOS
+
+
+────────────────────────────────────────────────────────────────────────────
+                     A-6: START THE CLOUD API SERVER
+────────────────────────────────────────────────────────────────────────────
+
+# NEW terminal:
+cd /home/master/Documents/My_Courses/GenAI_Projects/Multi-Agent_AI_System
+source venv/bin/activate
+
+uvicorn api.main:app --reload --host 0.0.0.0 --port 8000
+
+# Expected output:
+#   INFO:     Uvicorn running on http://0.0.0.0:8000
+#   INFO:     Multi-Agent system initialised
+
+
+────────────────────────────────────────────────────────────────────────────
+                     A-7: START THE FRONTEND (OPTIONAL)
+────────────────────────────────────────────────────────────────────────────
+
+# NEW terminal:
+cd /home/master/Documents/My_Courses/GenAI_Projects/Multi-Agent_AI_System/frontend
+npm install
+npm run dev
+uvicorn api.langgraph_api:app --reload --host 0.0.0.0 --port 8001
+
+# Open browser: http://localhost:3000
+
+
+────────────────────────────────────────────────────────────────────────────
+                     A-8: VERIFY & TEST
+────────────────────────────────────────────────────────────────────────────
+
+# Health check:
+curl http://localhost:8000/health
+# Expected: {"status":"ok","redis":true}
+
+# API docs: http://localhost:8000/docs
+
+# Test full pipeline:
+curl -X POST http://localhost:8000/run \
+  -H "Content-Type: application/json" \
+  -d '{"goal": "Compare microservices vs monolithic", "mode": "full"}'
+
+# Test direct chat:
+curl -X POST http://localhost:8000/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message": "Explain REST API in 3 sentences"}'
+
+# Test streaming:
+curl -X POST http://localhost:8000/stream \
+  -H "Content-Type: application/json" \
+  -d '{"goal": "Explain transformer architecture", "mode": "full"}'
+
+# Test with session memory:
+curl -X POST http://localhost:8000/run \
+  -H "Content-Type: application/json" \
+  -d '{"goal": "My name is Alice", "mode": "direct", "session_id": "s1"}'
+
+curl -X POST http://localhost:8000/run \
+  -H "Content-Type: application/json" \
+  -d '{"goal": "What is my name?", "mode": "direct", "session_id": "s1"}'
+
+# Ingest a document:
+curl -X POST http://localhost:8000/documents/ingest \
+  -F "file=@/path/to/document.pdf" \
+  -F "metadata={\"source\":\"docs\"}"
+
+# Search documents:
+curl -X POST http://localhost:8000/documents/search \
+  -H "Content-Type: application/json" \
+  -d '{"query": "deployment strategy", "k": 5}'
+
+
+────────────────────────────────────────────────────────────────────────────
+                     A-9: SWITCH LLM PROVIDERS
+────────────────────────────────────────────────────────────────────────────
+
+# OpenAI (default):
+#   LLM_PROVIDER=openai
+#   OPENAI_API_KEY=sk-...
+#   OPENAI_MODEL=gpt-4o-mini
+
+# Anthropic:
+#   LLM_PROVIDER=anthropic
+#   ANTHROPIC_API_KEY=sk-ant-...
+#   ANTHROPIC_MODEL=claude-sonnet-4-20250514
+
+# Azure:
+#   LLM_PROVIDER=azure
+#   AZURE_API_KEY=...
+#   AZURE_ENDPOINT=https://your-resource.openai.azure.com/
+#   AZURE_DEPLOYMENT=gpt-4o-mini
+
+# After changing .env, restart uvicorn.
+
+
+────────────────────────────────────────────────────────────────────────────
+                     A-10: STOP CLOUD MODE
+────────────────────────────────────────────────────────────────────────────
+
+# Stop API: CTRL+C in uvicorn terminal
+# Stop Frontend: CTRL+C in npm terminal
+# Stop Redis: docker stop redis-multi-agent && docker rm redis-multi-agent
+
+
+================================================================================
+           MODE B: LOCAL OLLAMA (Llama 3 + LangGraph) — 100% FREE
+================================================================================
+
+
+────────────────────────────────────────────────────────────────────────────
+                     B-1: INSTALL OLLAMA
+────────────────────────────────────────────────────────────────────────────
+
+# Linux:
+curl -fsSL https://ollama.com/install.sh | sh
+
+# macOS:
+brew install ollama
+# Or download from https://ollama.com/download/mac
+
+# Windows:
+# Download from https://ollama.com/download/windows
+
+# Verify:
+ollama --version
+
+
+────────────────────────────────────────────────────────────────────────────
+                     B-2: START OLLAMA SERVER
+────────────────────────────────────────────────────────────────────────────
+
+ollama serve
+
+# Server runs at http://localhost:11434
+# Leave this terminal open, or run in background:
+#   nohup ollama serve > /tmp/ollama.log 2>&1 &
+
+
+────────────────────────────────────────────────────────────────────────────
+                     B-3: PULL LLAMA 3 MODEL
+────────────────────────────────────────────────────────────────────────────
+
+ollama pull llama3               # ~4.7 GB download
+
+# Verify:
+ollama list
+# Expected: llama3:latest  71a106a91016  4.7 GB
+
+
+────────────────────────────────────────────────────────────────────────────
+                     B-4: PULL EMBEDDING MODEL (FOR RAG)
+────────────────────────────────────────────────────────────────────────────
+
+ollama pull nomic-embed-text     # ~274 MB download
+
+# Verify both models:
+ollama list
+# Expected:
+#   llama3:latest            ...
+#   nomic-embed-text:latest  ...
+
+
+────────────────────────────────────────────────────────────────────────────
+                     B-5: TEST OLLAMA LOCALLY
+────────────────────────────────────────────────────────────────────────────
+
+# Test LLM:
+ollama run llama3 "What is a REST API in one sentence?"
+
+# Test embeddings:
+curl http://localhost:11434/api/embeddings \
+  -d '{"model": "nomic-embed-text", "prompt": "hello world"}'
+# Expected: {"embedding": [0.123, -0.456, ...]} (768 floats)
+
+
+────────────────────────────────────────────────────────────────────────────
+                     B-6: NAVIGATE TO PROJECT & SETUP PYTHON
+────────────────────────────────────────────────────────────────────────────
+
+cd /home/master/Documents/My_Courses/GenAI_Projects/Multi-Agent_AI_System
+python3 -m venv venv
+source venv/bin/activate
+pip install --upgrade pip setuptools wheel
+pip install -r requirements.txt
+
+
+────────────────────────────────────────────────────────────────────────────
+                     B-7: CONFIGURE (OPTIONAL — DEFAULTS WORK)
+────────────────────────────────────────────────────────────────────────────
+
+# The system works with ZERO configuration for Ollama.
+# Defaults: OLLAMA_BASE_URL=http://localhost:11434
+#            OLLAMA_MODEL=llama3
+#            OLLAMA_EMBEDDING_MODEL=nomic-embed-text
+
+# To customize, add to .env:
+cat >> .env << 'EOF'
+
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=llama3
+OLLAMA_EMBEDDING_MODEL=nomic-embed-text
+OLLAMA_TEMPERATURE=0.7
+OLLAMA_NUM_CTX=4096
+LANGGRAPH_MAX_ITERATIONS=10
+LANGGRAPH_RECURSION_LIMIT=25
+EOF
+
+
+────────────────────────────────────────────────────────────────────────────
+                     B-8: START THE LANGGRAPH API SERVER
+────────────────────────────────────────────────────────────────────────────
+
+# NEW terminal:
+cd /home/master/Documents/My_Courses/GenAI_Projects/Multi-Agent_AI_System
+source venv/bin/activate
+
+uvicorn api.langgraph_api:app --reload --host 0.0.0.0 --port 8001
+
+# Expected output:
+#   INFO:     Uvicorn running on http://0.0.0.0:8001
+#   INFO:     Ollama connected. Available models: ['llama3:latest', 'nomic-embed-text:latest']
+#   INFO:     LangGraph compiled successfully
+#   INFO:     LangGraph system initialised (local Ollama)
+
+
+────────────────────────────────────────────────────────────────────────────
+                     B-9: VERIFY & TEST
+────────────────────────────────────────────────────────────────────────────
+
+# Health check:
+curl http://localhost:8001/langgraph/health
+# Expected: {"status":"ok","ollama":true,"models":["llama3:latest","nomic-embed-text:latest"],...}
+
+# API docs: http://localhost:8001/docs
+
+# Test full pipeline (planner → research → reasoning → writer → reflection → critic):
+curl -X POST http://localhost:8001/langgraph/run \
+  -H "Content-Type: application/json" \
+  -d '{"query": "What are the benefits of microservices architecture?"}'
+
+# Test streaming:
+curl -X POST http://localhost:8001/langgraph/stream \
+  -H "Content-Type: application/json" \
+  -d '{"query": "Explain how transformers work in AI"}'
+
+# Test simple question:
+curl -X POST http://localhost:8001/langgraph/run \
+  -H "Content-Type: application/json" \
+  -d '{"query": "What is Python programming language?"}'
+
+# Ingest text for RAG:
+curl -X POST http://localhost:8001/langgraph/ingest \
+  -H "Content-Type: application/json" \
+  -d '{
+    "text": "Microservices decompose apps into small independent services.",
+    "metadata": {"source": "architecture_guide"}
+  }'
+
+# Search ingested documents:
+curl -X POST http://localhost:8001/langgraph/search \
+  -H "Content-Type: application/json" \
+  -d '{"query": "What is microservices?", "k": 3}'
+
+
+────────────────────────────────────────────────────────────────────────────
+                     B-10: SWITCH OLLAMA MODELS
+────────────────────────────────────────────────────────────────────────────
+
+# Llama 3.1 (larger, better):
+ollama pull llama3.1
+# Edit .env: OLLAMA_MODEL=llama3.1
+
+# Mistral (fast, good for code):
+ollama pull mistral
+# Edit .env: OLLAMA_MODEL=mistral
+
+# Phi-3 (small, fast):
+ollama pull phi3
+# Edit .env: OLLAMA_MODEL=phi3
+
+# Gemma 2 (Google):
+ollama pull gemma2
+# Edit .env: OLLAMA_MODEL=gemma2
+
+# Code Llama (coding tasks):
+ollama pull codellama
+# Edit .env: OLLAMA_MODEL=codellama
+
+# After changing model, restart uvicorn.
+
+
+────────────────────────────────────────────────────────────────────────────
+                     B-11: STOP LOCAL MODE
+────────────────────────────────────────────────────────────────────────────
+
+# Stop API: CTRL+C in uvicorn terminal
+# Stop Ollama: CTRL+C in ollama serve terminal
+#   Or: kill $(pgrep ollama)
+# Deactivate: deactivate
+
+
+================================================================================
+           RUNNING BOTH MODES SIMULTANEOUSLY
+================================================================================
+
+# You can run both Cloud API and Local Ollama at the same time:
+
+# Terminal 1: ollama serve
+# Terminal 2: docker run -d --name redis-multi-agent -p 6379:6379 redis:7-alpine
+# Terminal 3: source venv/bin/activate && uvicorn api.main:app --reload --port 8000
+# Terminal 4: source venv/bin/activate && uvicorn api.langgraph_api:app --reload --port 8001
+# Terminal 5: cd frontend && npm run dev
+
+# Cloud API:  http://localhost:8000  (OpenAI/Anthropic/Azure)
+# Local API:  http://localhost:8001  (Ollama/Llama 3)
+# Frontend:   http://localhost:3000
+
+
+================================================================================
+           SYSTEM COMPARISON
+================================================================================
+
+┌─────────────────────┬──────────────────┬─────────────────────────────────┐
+│ Feature             │ Cloud API (A)    │ Local Ollama (B)                │
+├─────────────────────┼──────────────────┼─────────────────────────────────┤
+│ Port                │ 8000             │ 8001                            │
+│ LLM                 │ GPT-4o / Claude  │ Llama 3 (local)                 │
+│ Embeddings          │ OpenAI API       │ nomic-embed-text (local)        │
+│ Orchestration       │ Custom code      │ LangGraph state machine         │
+│ Cost per query      │ $0.001-0.03      │ $0.00                           │
+│ API keys required   │ Yes              │ No                              │
+│ Internet required   │ Yes              │ No (after model download)       │
+│ Privacy             │ Data sent to API │ 100% local                      │
+│ Quality             │ Higher (GPT-4)   │ Good (Llama 3 8B)               │
+│ Speed               │ 2-10s            │ 5-30s (depends on hardware)     │
+│ Hardware needed     │ None             │ 8GB+ RAM recommended            │
+│ Redis required      │ Yes              │ No                              │
+│ Memory system       │ Redis + FAISS    │ In-memory + Local FAISS         │
+│ Reflection loop     │ Yes              │ Yes                             │
+│ Critic gate         │ Yes              │ Yes                             │
+│ Streaming (SSE)     │ Yes              │ Yes                             │
+│ Document ingestion  │ Yes              │ Yes                             │
+│ Swagger UI          │ /docs            │ /docs                           │
+└─────────────────────┴──────────────────┴─────────────────────────────────┘
+
+
+================================================================================
+           TROUBLESHOOTING
+================================================================================
+
+# ── Cloud Mode Issues ────────────────────────────────────────────────────
+
+# Problem: Redis connection refused
+redis-cli ping
+docker start redis-multi-agent
+
+# Problem: OpenAI API key error
+cat .env | grep OPENAI_API_KEY
+# Ensure no extra spaces or quotes
+
+# Problem: Port 8000 in use
+lsof -ti:8000 | xargs kill -9
+
+# Problem: ModuleNotFoundError
+source venv/bin/activate
+pip install -r requirements.txt
+
+# Problem: Slow responses
+# Edit .env: MAX_REFLECTION_ROUNDS=1, QUALITY_THRESHOLD=0.6
+
+
+# ── Local Ollama Issues ──────────────────────────────────────────────────
+
+# Problem: "Ollama is not running"
+ollama serve
+curl http://localhost:11434/api/tags
+
+# Problem: "model not found"
+ollama pull llama3
+ollama list
+
+# Problem: Out of memory (OOM)
+ollama pull phi3
+# Edit .env: OLLAMA_MODEL=phi3
+
+# Problem: Slow responses
+# Use smaller model: phi3, gemma2:2b
+# Reduce context: OLLAMA_NUM_CTX=2048
+
+# Problem: Port 8001 in use
+lsof -ti:8001 | xargs kill -9
+
+# Problem: ModuleNotFoundError for langgraph
+pip install langgraph langchain-core
+
+# Problem: FAISS import error
+pip install faiss-cpu
+
+# Problem: connection refused to Ollama
+curl http://localhost:11434/api/tags
+# Check OLLAMA_BASE_URL in .env
+
+
+# ── General Issues ───────────────────────────────────────────────────────
+
+# Problem: Port 3000 in use (frontend)
+lsof -ti:3000 | xargs kill -9
+
+# Problem: Frontend cannot connect to backend
+curl http://localhost:8000/health    # Cloud
+curl http://localhost:8001/langgraph/health    # Local
+
+# Problem: Permission denied on .env
+chmod 600 .env
+
+# Problem: Out of memory with FAISS
+# Reduce: FAISS_DIMENSION=768, EMBEDDING_MODEL=text-embedding-3-small
+
+
+================================================================================
+           QUICK REFERENCE
+================================================================================
+
+# ══ Cloud Mode (3-4 terminals) ══════════════════════════════════════════
+# Terminal 1: docker run -d --name redis-multi-agent -p 6379:6379 redis:7-alpine
+# Terminal 2: source venv/bin/activate && uvicorn api.main:app --reload --port 8000
+# Terminal 3: cd frontend && npm run dev
+# Test: curl -X POST http://localhost:8000/run -H "Content-Type: application/json" -d '{"goal":"test","mode":"full"}'
+
+
+# ══ Local Ollama Mode (2 terminals) ═════════════════════════════════════
+# Terminal 1: ollama serve
+# Terminal 2: source venv/bin/activate && uvicorn api.langgraph_api:app --reload --port 8001
+# Test: curl -X POST http://localhost:8001/langgraph/run -H "Content-Type: application/json" -d '{"query":"test"}'
+
+
+# ══ Both Modes (5 terminals) ════════════════════════════════════════════
+# Terminal 1: ollama serve
+# Terminal 2: docker run -d --name redis-multi-agent -p 6379:6379 redis:7-alpine
+# Terminal 3: source venv/bin/activate && uvicorn api.main:app --reload --port 8000
+# Terminal 4: source venv/bin/activate && uvicorn api.langgraph_api:app --reload --port 8001
+# Terminal 5: cd frontend && npm run dev
+
+
+# ══ Useful Commands ═════════════════════════════════════════════════════
+# Reinstall dependencies:
+pip install -r requirements.txt --force-reinstall
+
+# Run linter:
+ruff check . --select E,F,I --ignore E501,F401
+
+# View project structure:
+cat Project_Structure.txt
+
+# View LangGraph-specific guide:
+cat How_To_Run_LangGraph_Ollama.txt
+
+================================================================================
