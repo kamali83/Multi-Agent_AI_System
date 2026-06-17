@@ -1,185 +1,276 @@
-# Multi-Agent AI System
+# Multi-Agent AI Platform (LangGraph-Powered)
 
-A modular, production-ready multi-agent system that orchestrates specialist AI agents (Planner, Research, Reasoning, Tool, Writer) to decompose and execute complex tasks.
+An enterprise-ready, **100% local** multi-agent SaaS platform that orchestrates specialist AI agents using a **LangGraph Directed Acyclic Graph (DAG)** state machine with conditional routing, Redis-backed session memory, and PostgreSQL persistence.
+
+---
 
 ## Architecture
 
 ```
-User Request (API)
-       │
-       ▼
-┌──────────────┐
-│  FastAPI      │  POST /run, POST /chat
-│  (api/main)   │
-└──────┬───────┘
-       │
-       ▼
-┌──────────────┐
-│ Coordinator   │  orchestrator/agent_coordinator.py
-│ (Orchestrator)│
-└──────┬───────┘
-       │
-       ▼
-┌──────────────┐
-│ Planner Agent │  Decomposes goal → sub-task plan (JSON)
-└──────┬───────┘
-       │  plan
-       ▼
-┌──────────────────────────────────────────────┐
-│          Parallel / Sequential Execution      │
-│                                               │
-│  ┌─────────┐  ┌─────────┐  ┌─────────┐      │
-│  │Research │  │Reasoning│  │  Tool   │      │
-│  │ Agent   │  │ Agent   │  │ Agent   │      │
-│  └────┬────┘  └────┬────┘  └────┬────┘      │
-│       │            │            │             │
-│       ▼            ▼            ▼             │
-│  ┌──────────────────────────────────┐        │
-│  │         Shared Context           │        │
-│  └──────────────┬───────────────────┘        │
-└─────────────────┼────────────────────────────┘
-                  │
-                  ▼
-           ┌──────────────┐
-           │ Writer Agent │  Produces final polished output
-           └──────┬───────┘
-                  │
-                  ▼
-           Final Response
+                ┌──────────────┐
+                │   Frontend   │  (Next.js)
+                └──────┬───────┘
+                       │
+                       ▼
+            ┌────────────────────┐
+            │   FastAPI Gateway   │
+            │  Auth + Rate Limit  │
+            │  60 req/min via     │
+            │  Redis middleware   │
+            └──────┬──────────────┘
+                   │
+   ┌───────────────┼────────────────┐
+   ▼               ▼                ▼
+Redis Cache   PostgreSQL DB   LangGraph Engine
+(sessions)    (users/history) (agents DAG)
+                                   │
+                                   ▼
+                  ┌─────────────── DAG ──────────────────┐
+                  │                                       │
+                  │  Planner → Research → Reasoning       │
+                  │                 │                     │
+                  │    ┌────────────┘                     │
+                  │    │ should_use_tool()?               │
+                  │    ├─── YES → Tool Node ──┐           │
+                  │    └─── NO ───────────────┤           │
+                  │                           ▼           │
+                  │                   Reflection Node     │
+                  │                           │           │
+                  │                           ▼           │
+                  │                      Writer Node      │
+                  │                           │           │
+                  └──────────────── Final Output ─────────┘
 ```
 
-### Supporting Infrastructure
+### Core Stack
 
-| Component | Module | Technology |
-|-----------|--------|------------|
-| Short-term memory | `memory/redis_memory.py` | Redis (async) |
-| Vector store (RAG) | `vectorstore/faiss_store.py` | FAISS + OpenAI Embeddings |
-| Web search | `tools/search_tool.py` | SerpAPI / Tavily (plug-in) |
-| Calculator | `tools/calculator_tool.py` | AST-based safe eval |
-| Configuration | `config/settings.py` | pydantic-settings |
+| Component | Technology | Description |
+|-----------|------------|-------------|
+| **Frontend** | Next.js | User-facing SaaS dashboard |
+| **API Gateway** | FastAPI | Auth, routing & middleware |
+| **Orchestration** | LangGraph | Stateful DAG execution engine |
+| **LLM Backend** | Ollama (Local) | Llama 3 — $0, no API keys |
+| **Rate Limiting** | Redis Middleware | 60 req/min per IP |
+| **Session Memory** | Redis | Fast key-value session cache |
+| **Persistence** | PostgreSQL 15 | User, tenant & history storage |
+| **Vector Store (RAG)** | FAISS + Ollama Embeddings | Fully local document retrieval |
+| **Observability** | LangSmith | Tracing & monitoring (optional) |
+
+---
 
 ## Project Structure
 
 ```
-multi_agent_ai_system/
+Multi-Agent_AI_System/
 ├── agents/
-│   ├── base.py              # Abstract base agent (LLM calls, ReAct loop)
-│   ├── planner_agent.py     # Goal → sub-task plan
-│   ├── research_agent.py    # Information retrieval
-│   ├── reasoning_agent.py   # Chain-of-thought analysis
-│   ├── tool_agent.py        # Structured tool execution
-│   └── writer_agent.py      # Final output generation
+│   ├── base.py              # Abstract base agent interface
+│   ├── planner_agent.py     # Task decomposer (Goal → Steps)
+│   ├── research_agent.py    # Information gathering & retrieval
+│   ├── reasoning_agent.py   # Chain-of-thought logical analyser
+│   ├── tool_agent.py        # Structured math/calc execution
+│   ├── reflection_agent.py  # Self-evaluation & output validator
+│   ├── writer_agent.py      # Final polished response compiler
+│   └── critic_agent.py      # Quality critic (pipeline feedback)
 ├── tools/
 │   ├── __init__.py          # Tool registry
 │   ├── search_tool.py       # Web search wrapper
-│   └── calculator_tool.py   # Safe math evaluator
+│   └── calculator_tool.py   # AST-based safe math evaluator
 ├── memory/
-│   └── redis_memory.py      # Redis conversation memory
+│   ├── redis_memory.py      # Redis async client (get/set/lpush/lrange)
+│   └── memory_manager.py    # Session storage & history manager
 ├── vectorstore/
-│   └── faiss_store.py       # FAISS vector store for RAG
+│   ├── local_rag.py         # FAISS vector store + Ollama embeddings
+│   ├── faiss_store.py       # Raw FAISS store operations
+│   └── rag_pipeline.py      # Full RAG ingest + retrieval pipeline
 ├── orchestrator/
-│   └── agent_coordinator.py # Pipeline orchestrator
+│   ├── langgraph_graph.py   # ✅ Active: LangGraph DAG + conditional routing
+│   ├── langgraph_coordinator.py  # Ollama-backed full coordinator
+│   └── agent_coordinator.py # Legacy coordinator (reference only)
 ├── api/
-│   └── main.py              # FastAPI REST endpoints
+│   ├── main.py              # FastAPI app: lifespan, middleware, endpoints
+│   ├── auth.py              # X-API-Key header validator
+│   ├── middleware.py        # RateLimitMiddleware + RequestLoggingMiddleware
+│   └── langgraph_api.py     # Secondary API on port 8001
 ├── config/
-│   └── settings.py          # Central configuration
-├── requirements.txt
+│   └── settings.py          # Pydantic settings — env vars & defaults
+├── observability/
+│   └── langsmith_tracer.py  # LangSmith tracing integration
+├── evaluation/
+│   └── scoring.py           # Agent output quality scoring
+├── frontend/                # Next.js frontend dashboard
+├── backend/                 # Additional backend services
+├── docker-compose.yml       # PostgreSQL + Redis + API containers
+├── Dockerfile               # Production container for API server
+├── requirements.txt         # Python dependencies
 └── README.md
 ```
 
+---
+
 ## Quick Start
 
-### 1. Clone and install
+### Prerequisites
+- [Docker](https://docs.docker.com/get-docker/) and Docker Compose installed
+- [Ollama](https://ollama.com) installed and running locally with `llama3` pulled
 
 ```bash
-cd Multi-Agent_AI_System
+# Install Ollama (Linux)
+curl -fsSL https://ollama.com/install.sh | sh
+
+# Pull the LLM model
+ollama pull llama3
+```
+
+### 1. Start Infrastructure Services
+
+Start PostgreSQL and Redis using Docker Compose:
+
+```bash
+docker-compose up -d redis postgres
+```
+
+### 2. Install Python Dependencies
+
+```bash
 python -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 2. Configure environment
+### 3. Configure Environment
+
+Copy the example environment file and adjust as needed:
 
 ```bash
 cp .env.example .env
-# Edit .env with your API keys
 ```
 
-Required variables:
+Key variables in `.env`:
+
 ```env
-LLM_PROVIDER=openai
-OPENAI_API_KEY=sk-...
-REDIS_URL=redis://localhost:6379/0
+# Redis
+REDIS_URL=redis://localhost:6379
+
+# PostgreSQL
+POSTGRES_USER=user
+POSTGRES_PASSWORD=password
+POSTGRES_DB=agents
+POSTGRES_HOST=localhost
+POSTGRES_PORT=5432
+
+# Ollama (local LLM)
+OLLAMA_BASE_URL=http://localhost:11434
+
+# LangSmith Observability (optional)
+LANGCHAIN_TRACING_V2=true
+LANGCHAIN_API_KEY=your_langsmith_key_here
 ```
 
-### 3. Start Redis (if using memory)
+### 4. Run the API Server
 
 ```bash
-docker run -d -p 6379:6379 redis:7-alpine
+PYTHONPATH=. venv/bin/python -m uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-### 4. Run the API
-
-```bash
-uvicorn api.main:app --reload --host 0.0.0.0 --port 8000
-```
-
-### 5. Test
-
-```bash
-curl -X POST http://localhost:8000/run \
-  -H "Content-Type: application/json" \
-  -d '{"goal": "Compare the pros and cons of microservices vs monolithic architecture", "mode": "full"}'
-```
+---
 
 ## API Endpoints
 
-| Method | Path | Description |
-|--------|------|-------------|
-| POST | `/run` | Full multi-agent pipeline |
-| POST | `/chat` | Single-turn chat (writer only) |
-| GET | `/health` | Health check |
-| GET | `/sessions/{id}/history` | Conversation history |
-| DELETE | `/sessions/{id}` | Clear session memory |
+All endpoints except `/health` require the `X-API-Key` header.
 
-## Pipeline Modes
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `GET`  | `/health` | ❌ | Service health + Redis status |
+| `POST` | `/chat` | ✅ | Full LangGraph multi-agent DAG |
+| `POST` | `/run` | ✅ | Same as `/chat` with detailed meta |
+| `POST` | `/stream` | ✅ | Streaming (placeholder — next upgrade) |
 
-| Mode | Description |
-|------|-------------|
-| `full` | Planner → Research/Reasoning/Tool → Writer |
-| `research` | Research → Writer (skip reasoning/tools) |
-| `direct` | Writer only (no planning) |
+### Example Requests
 
-## Best Practices Implemented
+**Health Check:**
+```bash
+curl http://localhost:8000/health
+# {"status": "ok", "redis": true}
+```
 
-- **Provider-agnostic LLM layer** — swap OpenAI, Anthropic, or Azure via config
-- **ReAct loop** — agents can call tools in a reasoning loop
-- **Dependency-ordered execution** — sub-tasks run in the right sequence
-- **Async everywhere** — non-blocking I/O for production scalability
-- **Safe tool execution** — calculator uses AST parsing, no `eval()`
-- **Session-scoped memory** — Redis TTL ensures automatic cleanup
-- **Timeout guards** — pipeline cannot run indefinitely
-- **Structured logging** — ready for production observability
+**Chat — General Query (skips Tool node):**
+```bash
+curl -X POST http://localhost:8000/chat \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: dev-key-123" \
+  -d '{"message": "Compare SQL vs NoSQL", "session_id": "demo"}'
+```
+
+**Chat — Math Query (routes through Tool node):**
+```bash
+curl -X POST http://localhost:8000/chat \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: dev-key-123" \
+  -d '{"message": "Calculate the sum of 345 + 678", "session_id": "math_test"}'
+```
+
+**Default API Keys** (set in `api/auth.py`):
+| Key | Role |
+|-----|------|
+| `dev-key-123` | Developer |
+| `admin-key-456` | Admin |
+
+---
+
+## Docker Deployment (Full Stack)
+
+To run the entire stack (API + Redis + PostgreSQL) in containers:
+
+```bash
+docker-compose up --build
+```
+
+Services exposed:
+- **API**: `http://localhost:8000`
+- **Redis**: `localhost:6379`
+- **PostgreSQL**: `localhost:5432`
+
+---
+
+## Key Features
+
+| Feature | Status | Description |
+|---------|--------|-------------|
+| LangGraph DAG | ✅ Active | Type-safe structured state machine |
+| Conditional Routing | ✅ Active | Tool node bypassed for non-math queries |
+| Redis Session Memory | ✅ Active | Async `get`/`set`/`lpush`/`lrange` ops |
+| Rate Limiting Middleware | ✅ Active | 60 requests/min per IP via Redis |
+| Request Logging Middleware | ✅ Active | `X-Process-Time` header on all responses |
+| API Key Authentication | ✅ Active | `X-API-Key` header validation |
+| Local Ollama LLM | ✅ Active | 100% offline, zero API cost |
+| Local FAISS RAG | ✅ Active | Ollama-powered local embeddings |
+| LangSmith Observability | 🔧 Optional | Enable via `LANGCHAIN_TRACING_V2=true` |
+| PostgreSQL Persistence | 🚧 Planned | Schema migrations pending |
+| Streaming SSE | 🚧 Planned | Endpoint placeholder ready at `/stream` |
+
+---
 
 ## Extending the System
 
-### Add a new agent
+### Add a New Agent
 
 1. Create `agents/my_agent.py` inheriting from `BaseAgent`
-2. Implement `system_prompt` and `run`
+2. Implement the `run(self, input: str)` method, returning `{"output": {...}}`
 3. Register in `agents/__init__.py`
-4. Add to `AGENT_REGISTRY` in `orchestrator/agent_coordinator.py`
+4. Add a new node in `orchestrator/langgraph_graph.py` and wire edges
 
-### Add a new tool
+### Add a New Tool
 
-1. Create `tools/my_tool.py` with `name`, `description`, `schema`, `execute`
+1. Create `tools/my_tool.py` with `name`, `description`, `execute()`
 2. Register in `tools/__init__.py`
-3. Tools are automatically available to all agents via the ReAct loop
+3. Update `ToolAgent.run()` to invoke it conditionally
 
-### Switch LLM provider
+### Enable LangSmith Tracing
 
+Set in `.env`:
 ```env
-LLM_PROVIDER=anthropic
-ANTHROPIC_API_KEY=sk-ant-...
-ANTHROPIC_MODEL=claude-sonnet-4-20250514
+LANGCHAIN_TRACING_V2=true
+LANGCHAIN_API_KEY=your_key_here
 ```
+
+The tracer in `observability/langsmith_tracer.py` will automatically capture LangGraph node invocations.
