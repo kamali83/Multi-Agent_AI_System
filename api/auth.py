@@ -1,29 +1,17 @@
-"""API key authentication for the Multi-Agent AI System."""
+from fastapi import Header, HTTPException
 
-from __future__ import annotations
-
-import secrets
-
-from fastapi import Depends, HTTPException, Security
-from fastapi.security import APIKeyHeader
-
-from config.settings import get_settings
-
-api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+# temporary in-memory keys (production later → DB)
+VALID_API_KEYS = {
+    "dev-key-123": "developer",
+    "admin-key-456": "admin"
+}
 
 
-async def verify_api_key(api_key: str | None = Security(api_key_header)) -> str:
-    """Validate API key from X-API-Key header.
-    If no API_KEYS configured, skip validation (development mode).
-    """
-    settings = get_settings()
-    if not settings.api_keys:
-        return "dev-mode"  # no auth required
-
-    if not api_key:
+def verify_api_key(x_api_key: str = Header(None)):
+    if not x_api_key:
         raise HTTPException(status_code=401, detail="Missing API key")
 
-    if api_key not in settings.api_keys:
+    if x_api_key not in VALID_API_KEYS:
         raise HTTPException(status_code=403, detail="Invalid API key")
 
-    return api_key
+    return VALID_API_KEYS[x_api_key]
