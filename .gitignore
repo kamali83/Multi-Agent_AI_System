@@ -1,10 +1,57 @@
+# Python
+
+**pycache**/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual Environment
+
+.venv/
+venv/
+env/
+
+# Environment Variables
+
+.env
+.env.*
+
+# Logs
+
+logs/
+*.log
+
+# Databases
+
+*.db
+*.sqlite3
+
+# Frontend
+
 node_modules/
 frontend/node_modules/
-.env
-dist/
-build/
-__pycache__/
-*.pyc
-node_modules/
-.env
-__pycache__/
+
+# Next.js
+
+.next/
+out/
+
+# Testing
+
+.pytest_cache/
+.coverage
+
+# IDE
+
+.vscode/
+.idea/
+
+# OS
+
+.DS_Store
+Thumbs.db
+
+# Docker
+
+docker-data/
+
