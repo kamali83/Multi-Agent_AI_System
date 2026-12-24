@@ -1,0 +1,14 @@
+{
+  "venvPath": "${workspaceFolder}",
+  "venv": "venv",
+  "executionEnvironments": [
+    {
+      "root": "${workspaceFolder}",
+      "venv": "venv"
+    }
+  ],
+  "extraPaths": [
+    "${workspaceFolder}",
+    "${workspaceFolder}/venv/lib/python3.12/site-packages"
+  ]
+}

@@ -54,11 +54,15 @@ class Settings(BaseSettings):
 
     # ── Redis ────────────────────────────────────────────────────────────
     redis_url: str = Field(default="redis://localhost:6379/0")
-    memory_ttl_seconds: int = Field(default=3600)
+    memory_ttl_seconds: int = Field(default=3600, ge=60, le=2_592_000)
+    memory_history_max_messages: int = Field(default=20, ge=2, le=100)
 
     # ── FAISS ────────────────────────────────────────────────────────────
     faiss_index_path: str = Field(default="./data/faiss_index")
     faiss_dimension: int = Field(default=1536)
+    local_faiss_index_path: str = Field(default="./data/local_faiss_index")
+    local_faiss_dimension: int = Field(default=768, ge=1, le=8192)
+    compat_faiss_index_path: str = Field(default="./data/compat_faiss_index")
 
     # ── Search ────────────────────────────────────────────────────────────
     tavily_api_key: str = Field(default="")
@@ -66,20 +70,20 @@ class Settings(BaseSettings):
     # ── API ──────────────────────────────────────────────────────────────
     api_host: str = Field(default="0.0.0.0")
     api_port: int = Field(default=8000)
-    cors_origins: list[str] = Field(default=["*"])
+    cors_origins: list[str] = Field(default=["http://localhost:3000", "http://127.0.0.1:3000"])
 
     # ── Logging ──────────────────────────────────────────────────────────
     log_level: LogLevel = Field(default=LogLevel.INFO)
 
     # ── Agent limits ─────────────────────────────────────────────────────
-    max_agent_iterations: int = Field(default=10)
-    agent_timeout_seconds: int = Field(default=120)
+    agent_timeout_seconds: int = Field(default=120, ge=1, le=1800)
+    max_concurrent_runs: int = Field(default=4, ge=1, le=64)
 
     # ── Auth ─────────────────────────────────────────────────────────────
-    api_keys: list[str] = Field(default=[])
+    api_keys: str = Field(default="")
 
     # ── Rate Limiting ────────────────────────────────────────────────────
-    rate_limit_rpm: int = Field(default=60)
+    rate_limit_rpm: int = Field(default=60, ge=1, le=100_000)
 
     # ── LangSmith Observability ──────────────────────────────────────────
     langsmith_api_key: str = Field(default="")
@@ -87,8 +91,8 @@ class Settings(BaseSettings):
     langsmith_tracing: bool = Field(default=False)
 
     # ── RAG ──────────────────────────────────────────────────────────────
-    chunk_size: int = Field(default=1000)
-    chunk_overlap: int = Field(default=200)
+    chunk_size: int = Field(default=1000, ge=100, le=5000)
+    chunk_overlap: int = Field(default=200, ge=0, le=1000)
 
     # ── Reflection Loop ──────────────────────────────────────────────────
     max_reflection_rounds: int = Field(default=3, ge=1, le=10)

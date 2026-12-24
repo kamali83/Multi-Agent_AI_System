@@ -139,7 +139,7 @@ class QualityScorer:
 
         # ── Overall ──────────────────────────────────────────────────────
         score.overall = sum(
-            getattr(score, dim) * weight for dim, weight in scorer.WEIGHTS.items()
+            getattr(score, dim) * weight for dim, weight in QualityScorer.WEIGHTS.items()
         )
 
         return score

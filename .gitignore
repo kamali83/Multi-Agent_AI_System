@@ -8,12 +8,21 @@ venv/
 
 # env
 .env
+.env.local
+.env.*
+.env.*.local
+!.env.example
+data/local_faiss_index/
+data/compat_faiss_index/
+data/faiss_index/
 
 # logs
 *.log
 
 # node
 frontend/node_modules/
+frontend/.next/
+frontend/*.tsbuildinfo
 
 # build
 dist/
@@ -21,3 +30,4 @@ build/
 
 # system
 .DS_Store
+.vscode/

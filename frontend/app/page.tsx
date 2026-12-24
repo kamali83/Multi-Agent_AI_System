@@ -35,7 +35,7 @@ export default function ChatPage() {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 120000); // 2 min timeout
 
-      const res = await fetch("http://localhost:8001/langgraph/run", {
+      const res = await fetch("/api/langgraph/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: userMessage, session_id: sessionId }),

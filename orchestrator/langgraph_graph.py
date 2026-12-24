@@ -1,11 +1,13 @@
-from typing import TypedDict, Optional, Dict, Any
-from langgraph.graph import StateGraph, END
+import re
+from typing import Any, TypedDict
+
+from langgraph.graph import StateGraph, START, END
 
 
 # =========================
 # 1. STATE DEFINITION
 # =========================
-class AgentState(TypedDict):
+class AgentState(TypedDict, total=False):
     input: str
     plan: dict | None
     research: dict | None
@@ -36,29 +38,25 @@ class LangGraphCoordinator:
 
     async def plan_node(self, state: AgentState):
         result = await self.planner.run(state["input"])
-        state["plan"] = result["output"]
-        return state
+        return {"plan": result["output"]}
 
     async def research_node(self, state: AgentState):
         plan_dict = state["plan"] or {}
         query_str = plan_dict.get("goal", state["input"]) if isinstance(plan_dict, dict) else state["input"]
         result = await self.research.run(query_str)
-        state["research"] = result["output"]
-        return state
+        return {"research": result["output"]}
 
     async def reasoning_node(self, state: AgentState):
         research_dict = state["research"] or {}
         research_str = research_dict.get("summary", "") if isinstance(research_dict, dict) else str(research_dict)
         result = await self.reasoning.run(research_str)
-        state["reasoning"] = result["output"]
-        return state
+        return {"reasoning": result["output"]}
 
     async def tool_node(self, state: AgentState):
         reasoning_dict = state["reasoning"] or {}
         reasoning_str = reasoning_dict.get("conclusion", "") if isinstance(reasoning_dict, dict) else str(reasoning_dict)
         result = await self.tool.run(reasoning_str)
-        state["tool_result"] = result["output"]
-        return state
+        return {"tool_result": result["output"]}
 
     async def reflection_node(self, state: AgentState):
         if state.get("tool_result"):
@@ -68,8 +66,7 @@ class LangGraphCoordinator:
             reasoning_dict = state["reasoning"] or {}
             input_str = reasoning_dict.get("conclusion", "") if isinstance(reasoning_dict, dict) else str(reasoning_dict)
         result = await self.reflection.run(input_str)
-        state["reflection"] = result["output"]
-        return state
+        return {"reflection": result["output"]}
 
     async def writer_node(self, state: AgentState):
         research_dict = state["research"] or {}
@@ -94,16 +91,34 @@ class LangGraphCoordinator:
         writer_input = "\n\n".join(part for part in context_parts if part)
 
         result = await self.writer.run(writer_input)
-        state["final"] = result["output"]
-        return state
+        return {"final": result["output"]}
 
     # =========================
     # CONDITIONAL ROUTING
     # =========================
     def should_use_tool(self, state: AgentState) -> str:
-        query = state["input"].lower()
-        math_keywords = ["calc", "calculator", "math", "+", "-", "*", "/", "solve", "compute", "sum", "average"]
-        if any(keyword in query for keyword in math_keywords):
+        query = state["input"]
+
+        # Word-boundary keywords (won't match inside words like "well-established")
+        word_keywords = [
+            r"\bcalc(?:ulate|ulator)?\b",
+            r"\bmath(?:ematics)?\b",
+            r"\bsolve\b",
+            r"\bcompute\b",
+            r"\bsum\b",
+            r"\baverage\b",
+            r"\bpercentage\b",
+            r"\bdivide\b",
+            r"\bmultiply\b",
+        ]
+        # Arithmetic operator patterns: digits around operator (e.g. "5 + 3", "10*2")
+        operator_patterns = [
+            r"\d+\s*[+\-*/]\s*\d+",    # e.g.  5 + 3, 10*2
+            r"\d+\s*\*\*\s*\d+",       # e.g.  2 ** 10
+            r"sqrt\s*\(", r"log\s*\(",  # e.g.  sqrt(16)
+        ]
+        all_patterns = word_keywords + operator_patterns
+        if any(re.search(p, query, re.IGNORECASE) for p in all_patterns):
             return "tool"
         return "reflection"
 
@@ -120,7 +135,7 @@ class LangGraphCoordinator:
         graph.add_node("reflection", self.reflection_node)
         graph.add_node("writer", self.writer_node)
 
-        graph.set_entry_point("planner")
+        graph.add_edge(START, "planner")
 
         graph.add_edge("planner", "research")
         graph.add_edge("research", "reasoning")

@@ -4,16 +4,19 @@ from __future__ import annotations
 
 import glob as glob_mod
 import logging
-import os
 from pathlib import Path
 from typing import Any
+
+from tools.base import BaseTool
 
 logger = logging.getLogger(__name__)
 
 _MAX_READ_SIZE = 10 * 1024 * 1024  # 10 MB
+_MAX_WRITE_SIZE = 1 * 1024 * 1024  # 1 MB
+_MAX_LIST_RESULTS = 500
 
 
-class FileTool:
+class FileTool(BaseTool):
     """Read, write, and list files inside a sandbox directory."""
 
     def __init__(self, sandbox_dir: str = "./workspace/") -> None:
@@ -136,6 +139,8 @@ class FileTool:
         return text
 
     def _write(self, *, path: str, content: str = "", **kwargs: Any) -> str:
+        if len(content.encode("utf-8")) > _MAX_WRITE_SIZE:
+            return f"Content too large. Max {_MAX_WRITE_SIZE} bytes."
         resolved = self._resolve(path)
         if isinstance(resolved, str):
             return resolved
@@ -156,7 +161,10 @@ class FileTool:
             return f"Not a directory: {path or '.'}"
 
         search = str(base / (pattern or "*"))
-        matches = sorted(glob_mod.glob(search))
+        matches = sorted(
+            match for match in glob_mod.glob(search)
+            if self._is_within_sandbox(Path(match))
+        )[:_MAX_LIST_RESULTS]
         if not matches:
             return "No files found."
 
@@ -173,8 +181,13 @@ class FileTool:
             return self._sandbox
 
         target = (self._sandbox / path).resolve()
-        try:
-            target.relative_to(self._sandbox)
-        except ValueError:
+        if not self._is_within_sandbox(target):
             return f"Path traversal blocked: '{path}' escapes sandbox"
         return target
+
+    def _is_within_sandbox(self, target: Path) -> bool:
+        try:
+            target.resolve().relative_to(self._sandbox)
+            return True
+        except (ValueError, OSError):
+            return False

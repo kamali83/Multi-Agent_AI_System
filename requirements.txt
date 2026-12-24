@@ -3,13 +3,11 @@
 # =========================
 fastapi
 uvicorn[standard]
-python-multipart
 
 # =========================
 # LLM / AGENT ORCHESTRATION
 # =========================
 langgraph
-langchain
 
 # =========================
 # DATA VALIDATION / SETTINGS
@@ -28,17 +26,22 @@ redis
 faiss-cpu
 
 # =========================
+# SEARCH
+# =========================
+tavily-python
+
+# =========================
+# DOCUMENT LOADERS
+# =========================
+pypdf
+python-docx
+
+# =========================
 # HTTP / UTILITIES
 # =========================
 httpx
-requests
 
 # =========================
-# OPTIONAL BUT COMMON IN AGENT SYSTEMS
-# =========================
-tiktoken
-
-# =========================
-# OBSERVABILITY (YOU ALREADY HAVE MODULE)
+# OBSERVABILITY
 # =========================
 langsmith

@@ -16,8 +16,9 @@ class AgentCoordinator:
             plan = await self.planner.run(input_data)
             plan = plan.get("output")
 
-            # 2. Research
-            research = await self.research.run(plan)
+            # 2. Research — extract goal string from plan dict
+            plan_query = plan.get("goal", input_data) if isinstance(plan, dict) else str(plan)
+            research = await self.research.run(plan_query)
             research = research.get("output")
 
             # 3. Reasoning

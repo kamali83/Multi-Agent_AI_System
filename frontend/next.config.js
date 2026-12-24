@@ -1,9 +1,3 @@
 /** @type {import('next').NextConfig} */
-const nextConfig = {
-  async rewrites() {
-    return [
-      { source: "/api/langgraph/:path*", destination: "http://localhost:8001/langgraph/:path*" },
-    ];
-  },
-};
+const nextConfig = { output: "standalone" };
 module.exports = nextConfig;
